@@ -212,6 +212,31 @@ fn claimed_rv3_without_falsification_fails() {
 }
 
 #[test]
+fn empty_claim_is_not_conformant() {
+    // Regression (REP-21): an empty claim used to be a detail, not a
+    // reason, so an otherwise-complete RV3 bundle passed with claim:"".
+    // Falsification attempts against an empty claim are evidence about
+    // nothing — RV_CLAIM_MISSING is an RV1 blocker.
+    let mut payload = rv_payload("RV3", "2026-10-01", true, fals_ok(), None);
+    payload.get_mut("rv").unwrap()["claim"] = json!("");
+    let e = seal(&TEST_KEY, payload, envelope::GENESIS);
+    let rep = check_bundle(&TEST_KEY, &bundle(vec![e]));
+    let rs = reasons_of(&rep.verdict);
+    assert!(rs.contains(&reason::RV_CLAIM_MISSING.to_string()), "reasons: {:?}", rs);
+    assert_ne!(rep.verdict, Verdict::Conformant(rv_ai::checker::Level::Rv3));
+}
+
+#[test]
+fn missing_claim_is_not_conformant() {
+    let mut payload = rv_payload("RV3", "2026-10-01", true, fals_ok(), None);
+    payload.get_mut("rv").unwrap().as_object_mut().unwrap().remove("claim");
+    let e = seal(&TEST_KEY, payload, envelope::GENESIS);
+    let rep = check_bundle(&TEST_KEY, &bundle(vec![e]));
+    let rs = reasons_of(&rep.verdict);
+    assert!(rs.contains(&reason::RV_CLAIM_MISSING.to_string()), "reasons: {:?}", rs);
+}
+
+#[test]
 fn empty_bundle_fails() {
     let rep = check_bundle(&TEST_KEY, &json!({"bundle": "rv-ai/1", "envelopes": []}));
     let rs = reasons_of(&rep.verdict);

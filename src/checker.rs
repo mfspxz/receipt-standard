@@ -26,6 +26,7 @@ pub mod reason {
     pub const RV_VERIFY_STEPS_MISSING: &str = "RV_VERIFY_STEPS_MISSING";
     pub const RV_TOOL_PIN_MISSING: &str = "RV_TOOL_PIN_MISSING";
     pub const RV_FALSIFICATION_MISSING: &str = "RV_FALSIFICATION_MISSING";
+    pub const RV_CLAIM_MISSING: &str = "RV_CLAIM_MISSING";
     pub const RV_LEVEL_MISMATCH: &str = "RV_LEVEL_MISMATCH";
 }
 
@@ -264,6 +265,7 @@ fn report(reasons: Vec<String>, details: Vec<String>, n: usize) -> CheckReport {
 /// reasons, RV2 additionally none of the RV2 reasons, etc.
 fn satisfied_level(reasons: &[String]) -> Option<Level> {
     let rv1_blockers = [
+        reason::RV_CLAIM_MISSING,
         reason::RV_MODEL_IDENTITY_MISSING,
         reason::RV_MODEL_VERSION_UNPINNED,
         reason::RV_INPUTS_MISSING,
@@ -309,8 +311,11 @@ fn check_rv_record(
         other => details.push(here(&format!("unexpected standard tag {:?}", other))),
     }
 
-    // claim present
+    // claim present — a required field (STANDARD.md §3.2): an empty claim
+    // makes every other check evidence about nothing, so this is a reason
+    // (RV1 blocker), not a detail.
     if get_str(rv, "claim").map(|s| s.trim().is_empty()).unwrap_or(true) {
+        reasons.push(reason::RV_CLAIM_MISSING.into());
         details.push(here("claim statement missing or empty"));
     }
 
